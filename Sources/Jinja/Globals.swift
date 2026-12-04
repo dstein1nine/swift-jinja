@@ -192,13 +192,15 @@ public enum Globals: Sendable {
         return .string(result)
     }
 
-    /// Creates a dictionary from keyword arguments.
+    /// Creates a dictionary, as Python's `dict(mapping_or_pairs, **kwargs)`.
     ///
-    /// A convenient alternative to dict literals.
+    /// The optional positional argument (an object, or an array of `[key, value]` pairs) is
+    /// copied first, in its order; then the keyword arguments, sorted by name. A repeated key
+    /// keeps its first position and takes the last value, as in Python.
     ///
     /// - Parameters:
-    ///   - args: Function arguments (unused)
-    ///   - kwargs: Keyword arguments to convert to dictionary
+    ///   - args: At most one object or array of pairs
+    ///   - kwargs: Keyword arguments to add
     ///   - env: The current environment
     /// - Returns: Object containing the provided key-value pairs
     public static func dict(
@@ -206,7 +208,26 @@ public enum Globals: Sendable {
         _ kwargs: [String: Value],
         _ env: Environment
     ) throws -> Value {
+        guard args.count <= 1 else {
+            throw JinjaError.runtime("dict expected at most 1 positional argument, got \(args.count)")
+        }
         var orderedDict = OrderedDictionary<ObjectKey, Value>()
+        switch args.first {
+        case nil, .null?, .undefined?:
+            break
+        case .object(let object)?:
+            orderedDict = object
+        case .array(let pairs)?:
+            for pair in pairs {
+                guard case let .array(items) = pair, items.count == 2, let key = ObjectKey(items[0])
+                else {
+                    throw JinjaError.runtime("dict expects [key, value] pairs")
+                }
+                orderedDict[key] = items[1]
+            }
+        case let other?:
+            throw JinjaError.runtime("dict expected an object or pairs, got \(other)")
+        }
         for (key, value) in kwargs.sorted(by: { $0.key < $1.key }) {
             orderedDict[.string(key)] = value
         }

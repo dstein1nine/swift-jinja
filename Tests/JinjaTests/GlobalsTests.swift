@@ -210,6 +210,49 @@ struct GlobalsTests {
         }
     }
 
+    @Test("dict copies a positional object, then adds keyword arguments")
+    func dictFromObjectAndKwargs() throws {
+        let base: Value = .object(["type": .string("object"), "required": .array([])])
+        let result = try Globals.dict([base], ["properties": .object([:])], env)
+        guard case let .object(obj) = result else {
+            #expect(Bool(false), "Expected object result")
+            return
+        }
+        #expect(Array(obj.keys) == ["type", "required", "properties"])
+    }
+
+    @Test("dict from pairs: a repeated key keeps its first position and takes the last value")
+    func dictFromPairs() throws {
+        let pairs: Value = .array([
+            .array([.string("a"), .int(1)]), .array([.string("b"), .int(2)]),
+            .array([.string("a"), .int(3)]),
+        ])
+        let result = try Globals.dict([pairs], [:], env)
+        guard case let .object(obj) = result else {
+            #expect(Bool(false), "Expected object result")
+            return
+        }
+        #expect(Array(obj.keys) == ["a", "b"])
+        #expect(obj["a"] == .int(3))
+    }
+
+    @Test("dict(mapping) in a template merges like Python")
+    func dictMergeInTemplate() throws {
+        let template = try Template(
+            "{{ dict(x.items() | list + [['b', 9], ['c', 3]]) | tojson }}")
+        let result = try template.render([
+            "x": .object(["a": .int(1), "b": .int(2)])
+        ])
+        #expect(result == #"{"a": 1, "b": 9, "c": 3}"#)
+    }
+
+    @Test("dict rejects a non-pair positional argument")
+    func dictRejectsBadPositional() throws {
+        #expect(throws: JinjaError.self) {
+            try Globals.dict([.int(1)], [:], env)
+        }
+    }
+
     // MARK: - cycler
 
     @Test("cycler cycles through values")
