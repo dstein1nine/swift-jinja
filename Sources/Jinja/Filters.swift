@@ -1067,6 +1067,9 @@ public enum Filters {
     ///             Overrides the policy's indentation.
     ///   - ensure_ascii: Whether to escape non-ASCII characters as `\uXXXX`.
     ///                   Overrides the policy's non-ASCII escaping.
+    ///   - separators: `(item, key)` separator strings, as in `json.dumps`,
+    ///                 e.g. `(',', ':')` for compact output.
+    ///   - sort_keys: Whether to sort object keys.
     @Sendable public static func tojson(
         _ args: [Value],
         kwargs: [String: Value] = [:],
@@ -1077,8 +1080,8 @@ public enum Filters {
         let arguments = try resolveCallArguments(
             args: Array(args.dropFirst()),
             kwargs: kwargs,
-            parameters: ["indent", "ensure_ascii"],
-            defaults: ["indent": .null, "ensure_ascii": .null]
+            parameters: ["indent", "ensure_ascii", "separators", "sort_keys"],
+            defaults: ["indent": .null, "ensure_ascii": .null, "separators": .null, "sort_keys": .null]
         )
 
         let policies = env.policies
@@ -1093,6 +1096,21 @@ public enum Filters {
         }
         if let ensureASCII = arguments["ensure_ascii"], ensureASCII != .null {
             options.ensureASCII = ensureASCII.isTruthy
+        }
+        switch arguments["separators"] {
+        case .array(let parts)?:
+            guard parts.count == 2, case let .string(item) = parts[0], case let .string(key) = parts[1]
+            else {
+                throw JinjaError.runtime("tojson separators must be two strings")
+            }
+            options.separators = (item: item, key: key)
+        case .null?, .undefined?, nil:
+            break
+        default:
+            throw JinjaError.runtime("tojson separators must be two strings")
+        }
+        if let sortKeys = arguments["sort_keys"], sortKeys != .null {
+            options.sortKeys = sortKeys.isTruthy
         }
 
         return .string(try policies.jsonSerializer.dumps(value, options: options))

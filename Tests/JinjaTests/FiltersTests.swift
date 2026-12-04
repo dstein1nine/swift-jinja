@@ -561,6 +561,28 @@ struct FiltersTests {
 
     // MARK: - tojson filter tests
 
+    @Test("tojson separators give compact output, as json.dumps")
+    func tojsonSeparators() throws {
+        let template = try Template(
+            "{{ x | tojson(separators=(',', ':')) }} {{ x | tojson(separators=(',', ':'), sort_keys=false) }}"
+        )
+        let x: Value = .object(["b": .int(1), "a": .array([.int(1), .int(2)])])
+        #expect(try template.render(["x": x]) == #"{"b":1,"a":[1,2]} {"b":1,"a":[1,2]}"#)
+    }
+
+    @Test("tojson sort_keys sorts object keys")
+    func tojsonSortKeys() throws {
+        let template = try Template("{{ x | tojson(sort_keys=true) }}")
+        let x: Value = .object(["b": .int(1), "a": .int(2)])
+        #expect(try template.render(["x": x]) == #"{"a": 2, "b": 1}"#)
+    }
+
+    @Test("tojson rejects separators that are not two strings")
+    func tojsonBadSeparators() throws {
+        let template = try Template("{{ 1 | tojson(separators=(',',)) }}")
+        #expect(throws: JinjaError.self) { try template.render([:]) }
+    }
+
     @Test("tojson filter with ASCII string")
     func tojsonFilterWithASCIIString() throws {
         let result = try Filters.tojson([.string("hello")], kwargs: [:], env: env)
